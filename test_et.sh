@@ -54,6 +54,7 @@ if "$UYGULAMA" --icerik "$bozuk_arsiv" >/dev/null 2>&1; then
     printf 'BASARISIZ: SHA-256 kontrolu bozuk arsivi kabul etti.\n' >&2
     exit 1
 fi
+rm -f -- "$bozuk_arsiv" "${bozuk_arsiv}.sha256"
 
 # Geri yukleme mevcut hedef klasorun uzerine yazmamali.
 if "$UYGULAMA" --geri-yukle "$arsiv" "$hedef" >/dev/null 2>&1; then
