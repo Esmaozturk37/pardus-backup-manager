@@ -83,6 +83,8 @@ for otomatik_eski_arsiv in "$otomatik_eski_arsiv_1" "$otomatik_eski_arsiv_2"; do
 done
 touch -d '20 days ago' "$otomatik_eski_arsiv_1" "${otomatik_eski_arsiv_1}.sha256" \
     "$otomatik_eski_arsiv_2" "${otomatik_eski_arsiv_2}.sha256"
+# Arsiv adlari saniyeye gore olusturuldugu icin ayni saniyede dosya ezilmesini onle.
+sleep 1
 "$UYGULAMA" --yedek-al "$kaynak" >/dev/null
 [[ ! -e "$otomatik_eski_arsiv_1" && ! -e "${otomatik_eski_arsiv_1}.sha256" \
     && ! -e "$otomatik_eski_arsiv_2" && ! -e "${otomatik_eski_arsiv_2}.sha256" ]] || {
@@ -107,6 +109,21 @@ CRON_TAKVIMI="0 9 * * *"
 AYAR
 if PBM_CONFIG="$hatali_ayar" "$UYGULAMA" --listele >/dev/null 2>&1; then
     printf 'BASARISIZ: Gecersiz SAKLAMA_GUNU degeri kabul edildi.\n' >&2
+    exit 1
+fi
+
+# Gecersiz azami yedek sayisi da islem baslamadan reddedilmelidir.
+hatali_sayi_ayar="${TEST_DIZINI}/hatali_sayi_ayar.conf"
+cat > "$hatali_sayi_ayar" <<'AYAR'
+YEDEK_DIZINI="${PBM_TEST_DIZINI}/yedekler"
+RAPOR_DIZINI="${PBM_TEST_DIZINI}/yedekler/raporlar"
+LOG_DOSYASI="${PBM_TEST_DIZINI}/yedekler/test.log"
+SAKLAMA_GUNU=30
+AZAMI_YEDEK_SAYISI=0
+CRON_TAKVIMI="0 9 * * *"
+AYAR
+if PBM_CONFIG="$hatali_sayi_ayar" "$UYGULAMA" --listele >/dev/null 2>&1; then
+    printf 'BASARISIZ: Gecersiz AZAMI_YEDEK_SAYISI degeri kabul edildi.\n' >&2
     exit 1
 fi
 
