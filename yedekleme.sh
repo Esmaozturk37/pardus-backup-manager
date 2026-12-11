@@ -41,13 +41,22 @@ bilgi_yaz() {
 hata_yakalama() {
     local kod=$?
     local satir="${1:-bilinmiyor}"
+    local komut="${2:-}"
+
+    # Bir fonksiyon kendi anlasilir hata mesajini yazip return ile ciktiysa
+    # ERR trap ikinci bir "beklenmeyen hata" mesaji eklemesin.
+    if [[ "$komut" == return* ]]; then
+        trap - ERR
+        exit "$kod"
+    fi
+
     hata_yaz "Beklenmeyen bir hata olustu (satir ${satir}, cikis kodu ${kod})."
     exit "$kod"
 }
-trap 'hata_yakalama $LINENO' ERR
+trap 'hata_yakalama "$LINENO" "$BASH_COMMAND"' ERR
 
 bagimlilik_kontrol() {
-    local gerekli_komutlar=(tar date du df find awk grep sort sha256sum realpath mktemp sed wc)
+    local gerekli_komutlar=(tar gzip date du df find awk grep sort sha256sum realpath mktemp sed wc)
     local eksik_komutlar=()
     local komut
 
@@ -58,7 +67,7 @@ bagimlilik_kontrol() {
     done
 
     if (( ${#eksik_komutlar[@]} > 0 )); then
-        hata_yaz "Eksik bagimlilik(lar): ${eksik_komutlar[*]}. Pardus'ta 'sudo apt install tar coreutils findutils gawk grep sed' komutuyla gerekli paketleri kurabilirsiniz."
+        hata_yaz "Eksik bagimlilik(lar): ${eksik_komutlar[*]}. Pardus'ta 'sudo apt install tar gzip coreutils findutils gawk grep sed' komutuyla gerekli paketleri kurabilirsiniz."
         return 1
     fi
 }
@@ -108,8 +117,12 @@ ayar_kontrol() {
 }
 
 dizinleri_hazirla() {
-    if ! mkdir -p -- "$YEDEK_DIZINI" "$RAPOR_DIZINI"; then
-        hata_yaz 'Yedek veya rapor dizinleri olusturulamadi. Dizin izinlerini kontrol edin.'
+    local log_dizini
+    log_dizini="$(dirname -- "$LOG_DOSYASI")"
+
+    # Log dosyasi ayri bir dizinde tanimlanmissa onun ust dizinini de hazirla.
+    if ! mkdir -p -- "$YEDEK_DIZINI" "$RAPOR_DIZINI" "$log_dizini"; then
+        hata_yaz 'Yedek, rapor veya log dizini olusturulamadi. Dizin izinlerini kontrol edin.'
         return 1
     fi
 }
@@ -253,6 +266,8 @@ arsiv_yol_guvenligi_kontrol() {
 
 geri_yukle() {
     local arsiv="${1:-}" hedef_girdi="${2:-}" hedef_dizin liste ilk_yol ust_dizin
+    local gecici_dizin hedef_icerik
+    local ust_seviyeler=()
 
     if [[ -z "$arsiv" || -z "$hedef_girdi" ]]; then
         hata_yaz 'Kullanim: --geri-yukle YEDEK.tar.gz HEDEF_DIZIN'
@@ -260,28 +275,69 @@ geri_yukle() {
     fi
     arsiv_dogrula "$arsiv" || return 1
     arsiv_yol_guvenligi_kontrol "$arsiv" || return 1
-    mkdir -p -- "$hedef_girdi" || { hata_yaz 'Hedef dizin olusturulamadi.'; return 1; }
-    hedef_dizin="$(realpath -e -- "$hedef_girdi")"
-    liste="$(tar -tzf "$arsiv")"
-    ilk_yol="${liste%%$'\n'*}"
-    ust_dizin="${ilk_yol%%/*}"
 
-    if [[ -z "$ust_dizin" || "$ust_dizin" == "$ilk_yol" && "$ilk_yol" == */* ]]; then
-        hata_yaz 'Arsivde geri yuklenecek ana dizin belirlenemedi.'
+    if ! mkdir -p -- "$hedef_girdi"; then
+        hata_yaz 'Hedef dizin olusturulamadi.'
         return 1
     fi
-    if [[ -e "${hedef_dizin}/${ust_dizin}" ]]; then
+    if ! hedef_dizin="$(realpath -e -- "$hedef_girdi")"; then
+        hata_yaz 'Geri yukleme hedefinin tam yolu belirlenemedi.'
+        return 1
+    fi
+
+    liste="$(tar -tzf "$arsiv")" || { hata_yaz 'Arsiv icerigi okunamadi.'; return 1; }
+    ilk_yol="${liste%%$'\n'*}"
+    if [[ "$ilk_yol" != */* ]]; then
+        hata_yaz 'Arsiv bir ana klasor icermiyor. Geri yukleme icin klasor yedegi gerekli.'
+        return 1
+    fi
+    ust_dizin="${ilk_yol%%/*}"
+    hedef_icerik="${hedef_dizin}/${ust_dizin}"
+
+    if [[ -e "$hedef_icerik" || -L "$hedef_icerik" ]]; then
         hata_yaz "Hedefte '${ust_dizin}' adinda bir dosya/dizin zaten var. Veri kaybini onlemek icin uzerine yazilmadi."
         return 1
     fi
 
-    if tar -xzf "$arsiv" -C "$hedef_dizin" --no-same-owner >> "$LOG_DOSYASI" 2>> "$LOG_DOSYASI"; then
-        bilgi_yaz "Geri yukleme tamamlandi: ${hedef_dizin}/${ust_dizin}"
-        log_yaz "GERI_YUKLEME_TAMAMLANDI arsiv=${arsiv} hedef=${hedef_dizin}"
-    else
-        hata_yaz 'Geri yukleme sirasinda tar komutu basarisiz oldu.'
+    # Arsivi dogrudan hedefe acmak, bozuk/kotu hazirlanmis bir arsivde yarim
+    # dosyalar birakabilir. Once hedefin icinde gecici bir alana aciyoruz.
+    if ! gecici_dizin="$(mktemp -d -- "${hedef_dizin}/.pbm-restore.XXXXXX")"; then
+        hata_yaz 'Gecici geri yukleme dizini olusturulamadi.'
         return 1
     fi
+
+    if ! tar -xzf "$arsiv" -C "$gecici_dizin" --no-same-owner >> "$LOG_DOSYASI" 2>> "$LOG_DOSYASI"; then
+        rm -rf -- "$gecici_dizin"
+        hata_yaz 'Arsiv guvenli bicimde acilamadi. Gecici dosyalar temizlendi.'
+        return 1
+    fi
+
+    # Yedekleme fonksiyonu tek bir ana klasor uretir. Baska ust seviye
+    # ogeler varsa bunlari hedefe tasimadan once islemi durdur.
+    mapfile -d '' -t ust_seviyeler < <(find "$gecici_dizin" -mindepth 1 -maxdepth 1 -print0)
+    if (( ${#ust_seviyeler[@]} != 1 )) || [[ "${ust_seviyeler[0]##*/}" != "$ust_dizin" ]] \
+        || [[ ! -d "${gecici_dizin}/${ust_dizin}" || -L "${gecici_dizin}/${ust_dizin}" ]]; then
+        rm -rf -- "$gecici_dizin"
+        hata_yaz 'Arsiv beklenen tek ana klasor yapisinda degil. Gecici dosyalar temizlendi.'
+        return 1
+    fi
+
+    # -T, hedef klasor varsa icine tasimayi engeller; -n ise mevcut bir ogenin
+    # ustune yazilmasini onler. Tasima basarisizsa gecici alan temizlenir.
+    if ! mv -Tn -- "${gecici_dizin}/${ust_dizin}" "$hedef_icerik"; then
+        rm -rf -- "$gecici_dizin"
+        hata_yaz 'Geri yuklenen klasor hedefe tasinamadi.'
+        return 1
+    fi
+    if [[ -e "${gecici_dizin}/${ust_dizin}" || -L "${gecici_dizin}/${ust_dizin}" ]]; then
+        rm -rf -- "$gecici_dizin"
+        hata_yaz 'Hedefte ayni isimli bir oge olustugu icin geri yukleme iptal edildi.'
+        return 1
+    fi
+
+    rm -rf -- "$gecici_dizin"
+    bilgi_yaz "Geri yukleme tamamlandi: ${hedef_icerik}"
+    log_yaz "GERI_YUKLEME_TAMAMLANDI arsiv=${arsiv} hedef=${hedef_dizin}"
 }
 
 eski_yedekleri_temizle() {
@@ -376,6 +432,7 @@ cron_ekle() {
         return 1
     fi
 }
+
 
 cron_sil() {
     local mevcut gecici
