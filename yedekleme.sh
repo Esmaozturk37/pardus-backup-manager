@@ -377,7 +377,7 @@ yedek_sayisini_sinirla() {
 
     # En yeni arsivler once gelir; siniri asan en eski arsivler kaldirilir.
     mapfile -d '' -t arsiv_kayitlari < <(
-        find "$YEDEK_DIZINI" -maxdepth 1 -type f -name '*.tar.gz' -printf '%T@ %p\\0' | sort -z -nr
+        find "$YEDEK_DIZINI" -maxdepth 1 -type f -name '*.tar.gz' -printf '%T@ %p\0' | sort -z -nr
     )
 
     for ((i = sinir; i < ${#arsiv_kayitlari[@]}; i++)); do
