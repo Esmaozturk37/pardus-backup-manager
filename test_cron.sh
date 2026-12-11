@@ -19,6 +19,11 @@ cat > "${FAKE_BIN}/crontab" <<'SAHTE_CRONTAB'
 set -euo pipefail
 kayit="${PBM_FAKE_CRONTAB_FILE:?Test crontab dosyasi tanimlanmadi}"
 
+if [[ "${1:-}" == "-l" && "${PBM_FAKE_CRONTAB_MODE:-normal}" == "read-error" ]]; then
+    printf 'Sahte crontab okuma izni hatasi.\n' >&2
+    exit 2
+fi
+
 if [[ "${1:-}" == "-l" && $# -eq 1 ]]; then
     if [[ -f "$kayit" ]]; then
         cat -- "$kayit"
@@ -88,4 +93,46 @@ fi
 cmp -s "$CRONTAB_KAYDI" "${TEST_DIZINI}/onceki_crontab" || { printf 'BASARISIZ: Hatali zamanlama crontab kaydini degistirdi.\n' >&2; exit 1; }
 printf 'GECTI: Hatali cron zamanlamasi reddedildi.\n'
 
-printf '\nBASARILI: Cron ekleme, tekrar ekleme, kaldirma ve hatali zamanlama testleri gecti.\n'
+# Bes alanin sayisal araliklari da kontrol edilmeli; 99 dakika kabul edilmemeli.
+ayar_yaz '99 9 * * *'
+if bash "${CALISMA_DIZINI}/yedekleme.sh" --cron-ekle >/dev/null 2>&1; then
+    printf 'BASARISIZ: Aralik disindaki dakika degeri kabul edildi.\n' >&2
+    exit 1
+fi
+cmp -s "$CRONTAB_KAYDI" "${TEST_DIZINI}/onceki_crontab" || { printf 'BASARISIZ: Aralik disindaki zamanlama crontab kaydini degistirdi.\n' >&2; exit 1; }
+printf 'GECTI: Alan degerlerinin sayisal aralik kontrolu calisti.\n'
+
+# Standart adim ve aralik kullanan gecerli bir ifade kabul edilmeli.
+ayar_yaz '*/15 8-17 * * 1-5'
+bash "${CALISMA_DIZINI}/yedekleme.sh" --cron-ekle >/dev/null
+grep -Fq '*/15 8-17 * * 1-5' "$CRONTAB_KAYDI" || { printf 'BASARISIZ: Gecerli adimli cron ifadesi eklenmedi.\n' >&2; exit 1; }
+bash "${CALISMA_DIZINI}/yedekleme.sh" --cron-sil >/dev/null
+grep -Fq "$gecici_komut" "$CRONTAB_KAYDI" || { printf 'BASARISIZ: Son cron testi diger kullanici gorevini sildi.\n' >&2; exit 1; }
+printf 'GECTI: Gecerli aralik ve adim kullanan cron ifadesi kabul edildi.\n'
+
+# Crontab okuma komutu izin/servis hatasi verirse mevcut gorevler korunmali.
+cp -- "$CRONTAB_KAYDI" "${TEST_DIZINI}/okuma_hatasi_onceki_crontab"
+ayar_yaz '0 9 * * *'
+if PBM_FAKE_CRONTAB_MODE=read-error bash "${CALISMA_DIZINI}/yedekleme.sh" --cron-ekle >/dev/null 2>&1; then
+    printf 'BASARISIZ: Crontab okuma hatasi varken gorev ekleme kabul edildi.\n' >&2
+    exit 1
+fi
+cmp -s "$CRONTAB_KAYDI" "${TEST_DIZINI}/okuma_hatasi_onceki_crontab" || {
+    printf 'BASARISIZ: Crontab okuma hatasinda mevcut gorevler degisti.\n' >&2
+    exit 1
+}
+if PBM_FAKE_CRONTAB_MODE=read-error bash "${CALISMA_DIZINI}/yedekleme.sh" --cron-sil >/dev/null 2>&1; then
+    printf 'BASARISIZ: Crontab okuma hatasi varken gorev silme kabul edildi.\n' >&2
+    exit 1
+fi
+cmp -s "$CRONTAB_KAYDI" "${TEST_DIZINI}/okuma_hatasi_onceki_crontab" || {
+    printf 'BASARISIZ: Crontab silme okuma hatasinda mevcut gorevler degisti.\n' >&2
+    exit 1
+}
+[[ -f "${TEST_DIZINI}/yedekler/test.log" ]] && grep -Fq 'CRONTAB_OKUMA_HATASI' "${TEST_DIZINI}/yedekler/test.log" || {
+    printf 'BASARISIZ: Crontab okuma hatasi log dosyasina yazilmadi.\n' >&2
+    exit 1
+}
+printf 'GECTI: Crontab okuma hatalarinda mevcut kullanici gorevleri korundu ve loglandi.\n'
+
+printf '\nBASARILI: Cron ekleme, tekrar ekleme, kaldirma, ifade bicimi, alan araligi ve okuma hatasi testleri gecti.\n'

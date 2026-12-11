@@ -403,17 +403,104 @@ rapor_olustur() {
     printf '%s\n' "$rapor_dosyasi"
 }
 
+cron_alan_kontrol() {
+    local alan="$1" en_kucuk="$2" en_buyuk="$3"
+    local parca taban adim baslangic bitis sayi
+    local -a parcalar=()
+
+    IFS=',' read -r -a parcalar <<< "$alan"
+    (( ${#parcalar[@]} > 0 )) || return 1
+
+    for parca in "${parcalar[@]}"; do
+        [[ -n "$parca" ]] || return 1
+        taban="$parca"
+        adim=''
+
+        if [[ "$parca" == */* ]]; then
+            [[ "$parca" != */*/* ]] || return 1
+            taban="${parca%%/*}"
+            adim="${parca#*/}"
+            [[ "$adim" =~ ^[0-9]+$ ]] || return 1
+            (( 10#$adim > 0 )) || return 1
+        fi
+
+        if [[ "$taban" == '*' ]]; then
+            continue
+        elif [[ "$taban" =~ ^([0-9]+)-([0-9]+)$ ]]; then
+            baslangic=$((10#${BASH_REMATCH[1]}))
+            bitis=$((10#${BASH_REMATCH[2]}))
+            (( baslangic >= en_kucuk && bitis <= en_buyuk && baslangic <= bitis )) || return 1
+        elif [[ "$taban" =~ ^[0-9]+$ ]]; then
+            sayi=$((10#$taban))
+            (( sayi >= en_kucuk && sayi <= en_buyuk )) || return 1
+        else
+            return 1
+        fi
+    done
+}
+
+cron_takvimi_kontrol() {
+    local -a alanlar=()
+    IFS=$' \t\n' read -r -a alanlar <<< "$CRON_TAKVIMI"
+    (( ${#alanlar[@]} == 5 )) || return 1
+
+    cron_alan_kontrol "${alanlar[0]}" 0 59 &&
+        cron_alan_kontrol "${alanlar[1]}" 0 23 &&
+        cron_alan_kontrol "${alanlar[2]}" 1 31 &&
+        cron_alan_kontrol "${alanlar[3]}" 1 12 &&
+        cron_alan_kontrol "${alanlar[4]}" 0 7
+}
+
+crontab_oku() {
+    local cikti_dosyasi hata_dosyasi durum hata_detay
+
+    if ! cikti_dosyasi="$(mktemp)"; then
+        hata_yaz 'Mevcut crontab icin gecici cikti dosyasi olusturulamadi.'
+        return 1
+    fi
+    if ! hata_dosyasi="$(mktemp)"; then
+        rm -f -- "$cikti_dosyasi"
+        hata_yaz 'Crontab hata kaydi icin gecici dosya olusturulamadi.'
+        return 1
+    fi
+
+    if crontab -l > "$cikti_dosyasi" 2> "$hata_dosyasi"; then
+        cat -- "$cikti_dosyasi"
+    else
+        durum=$?
+        # Yeni kullanicilarda henuz crontab bulunmamasi normaldir. Ancak
+        # izin veya servis hatalarinda bos liste varsayip mevcut gorevleri
+        # yanlislikla ezmemek icin diger hatalari reddediyoruz.
+        if [[ -s "$cikti_dosyasi" ]] || {
+            [[ -s "$hata_dosyasi" ]] &&
+            ! grep -qiE 'no crontab|crontab.*(yok|bulunamadi|bulunamıyor)' "$hata_dosyasi"
+        }; then
+            hata_yaz "Mevcut crontab okunamadi (cikis kodu ${durum}). Var olan gorevler korunmak icin islem durduruldu."
+            if [[ -s "$hata_dosyasi" ]]; then
+                hata_detay="$(sed -n '1,3p' "$hata_dosyasi")"
+                log_yaz "CRONTAB_OKUMA_HATASI ${hata_detay}"
+            fi
+            rm -f -- "$cikti_dosyasi" "$hata_dosyasi"
+            return 1
+        fi
+    fi
+
+    rm -f -- "$cikti_dosyasi" "$hata_dosyasi"
+}
+
 cron_ekle() {
     local mevcut gecici betik_korumali yeni_satir
     if ! command -v crontab >/dev/null 2>&1; then
         hata_yaz 'crontab komutu bulunamadi. Pardus uzerinde cron paketini kurun: sudo apt install cron'
         return 1
     fi
-    if [[ ! "$CRON_TAKVIMI" =~ ^([0-9*/,-]+[[:space:]]+){4}[0-9*/,-]+$ ]]; then
-        hata_yaz "Cron zamanlamasi hatali: ${CRON_TAKVIMI}"
+    if ! cron_takvimi_kontrol; then
+        hata_yaz "Cron zamanlamasi hatali veya alan araliklarinin disinda: ${CRON_TAKVIMI}"
         return 2
     fi
-    mevcut="$(crontab -l 2>/dev/null || true)"
+    if ! mevcut="$(crontab_oku)"; then
+        return 1
+    fi
     if grep -Fq '# PARDUS_BACKUP_MANAGER_REPORT' <<< "$mevcut"; then
         bilgi_yaz 'Cron gorevi zaten eklenmis.'
         return 0
@@ -433,14 +520,15 @@ cron_ekle() {
     fi
 }
 
-
 cron_sil() {
     local mevcut gecici
     if ! command -v crontab >/dev/null 2>&1; then
         hata_yaz 'crontab komutu bulunamadi.'
         return 1
     fi
-    mevcut="$(crontab -l 2>/dev/null || true)"
+    if ! mevcut="$(crontab_oku)"; then
+        return 1
+    fi
     if ! grep -Fq '# PARDUS_BACKUP_MANAGER_REPORT' <<< "$mevcut"; then
         bilgi_yaz 'Silinecek uygulama cron gorevi bulunamadi.'
         return 0
