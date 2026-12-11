@@ -240,6 +240,11 @@ Aşağıdaki görüntüleri Pardus GNU/Linux 25.2 (Yirmibeş) canlı oturumunda,
 ### Otomatik testlerin sonucu
 
 ![Otomatik test sonuçları](ekran_goruntuleri/12-tüm-otomatik-testler.png)
+### Azami yedek sayısı ve otomatik temizleme testi
+
+Yeni yedek alındığında belirlenen arşiv sayısı aşıldığında en eski yedeklerin ve SHA-256 dosyalarının otomatik kaldırıldığını, en yeni yedeklerin korunduğunu test ettim.
+
+![Azami yedek sayısı testi](ekran_goruntuleri/13-azami-yedek.sayisi.png)
 
 ## 🎬 Tanıtım videosu
 
