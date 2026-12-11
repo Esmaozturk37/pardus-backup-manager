@@ -92,7 +92,7 @@ ayar_kontrol() {
         return 2
     fi
 
-    if [[ ! "$AZAMI_YEDEK_SAYISI" =~ ^[0-9]{1,5}$ ]]         || (( 10#$AZAMI_YEDEK_SAYISI < 1 || 10#$AZAMI_YEDEK_SAYISI > 10000 )); then
+    if [[ ! "$AZAMI_YEDEK_SAYISI" =~ ^[0-9]{1,5}$ ]] || (( 10#$AZAMI_YEDEK_SAYISI < 1 || 10#$AZAMI_YEDEK_SAYISI > 10000 )); then
         hata_yaz 'AZAMI_YEDEK_SAYISI 1 ile 10000 arasinda bir tam sayi olmalidir.'
         return 2
     fi
