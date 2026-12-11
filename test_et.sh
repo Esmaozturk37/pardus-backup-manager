@@ -117,9 +117,61 @@ if "$UYGULAMA" --temizle 36501 --force >/dev/null 2>&1; then
     printf 'BASARISIZ: Desteklenen araligin disindaki saklama suresi kabul edildi.\n' >&2
     exit 1
 fi
+# Beklenen parametre hatasi tek ve acik mesaj vermeli; ERR trap ikinci bir
+# "beklenmeyen hata" mesaji eklememelidir.
+if cikti="$("$UYGULAMA" --temizle 30 2>&1)"; then
+    printf 'BASARISIZ: --temizle eksik parametreyle calisti.\n' >&2
+    exit 1
+fi
+if grep -q 'Beklenmeyen bir hata' <<< "$cikti"; then
+    printf 'BASARISIZ: Beklenen CLI hatasina ikinci bir hata mesaji eklendi.\n' >&2
+    exit 1
+fi
 if "$UYGULAMA" --cli --gui >/dev/null 2>&1; then
     printf 'BASARISIZ: --cli kipi GUI acma istegini kabul etti.\n' >&2
     exit 1
 fi
 
-printf 'BASARILI: Yedekleme, listeleme, geri yukleme, rapor, temizleme, ayar ve CLI girdi kontrolleri gecti.\n'
+# Log dosyasi yedek dizininden farkli ve henuz var olmayan bir konumda olabilir.
+# Arsiv dogrulama sirasinda log dizininin de otomatik hazirlandigini kontrol et.
+ayri_log_ayar="${TEST_DIZINI}/ayri_log_ayar.conf"
+cat > "$ayri_log_ayar" <<'AYAR'
+YEDEK_DIZINI="${PBM_TEST_DIZINI}/ayri_yedekler"
+RAPOR_DIZINI="${PBM_TEST_DIZINI}/ayri_raporlar"
+LOG_DOSYASI="${PBM_TEST_DIZINI}/olusturulacak/loglar/uygulama.log"
+SAKLAMA_GUNU=30
+CRON_TAKVIMI="0 9 * * *"
+AYAR
+PBM_CONFIG="$ayri_log_ayar" "$UYGULAMA" --icerik "$arsiv" >/dev/null
+[[ -f "${TEST_DIZINI}/olusturulacak/loglar/uygulama.log" ]] || {
+    printf 'BASARISIZ: Ayri log dizini otomatik olusturulmadi.\n' >&2
+    exit 1
+}
+
+# Arsivde bir sembolik baglanti uzerinden gecici cikarma alaninin disina
+# yazma denemesi varsa islem reddedilmeli ve yarim dosyalar birakilmamali.
+saldiri_kaynagi="${TEST_DIZINI}/saldiri_kaynagi"
+mkdir -p -- "${saldiri_kaynagi}/kok" "${TEST_DIZINI}/disari"
+ln -s '../../../disari' "${saldiri_kaynagi}/kok/baglanti"
+printf 'disariya yazilmamasi gereken veri\n' > "${TEST_DIZINI}/saldiri_dosyasi.txt"
+saldiri_tar="${TEST_DIZINI}/sembolik_baglanti_test.tar"
+saldiri_arsiv="${TEST_DIZINI}/sembolik_baglanti_test.tar.gz"
+tar -cf "$saldiri_tar" -C "$saldiri_kaynagi" kok/baglanti
+tar -rf "$saldiri_tar" --transform='s|^saldiri_dosyasi.txt$|kok/baglanti/kacak.txt|' -C "$TEST_DIZINI" saldiri_dosyasi.txt
+gzip -c "$saldiri_tar" > "$saldiri_arsiv"
+saldiri_hedef="${TEST_DIZINI}/saldiri_geri_yukleme"
+if "$UYGULAMA" --geri-yukle "$saldiri_arsiv" "$saldiri_hedef" >/dev/null 2>&1; then
+    printf 'BASARISIZ: Sembolik baglanti uzerinden disariya yazmaya calisan arsiv kabul edildi.\n' >&2
+    exit 1
+fi
+[[ ! -e "${TEST_DIZINI}/disari/kacak.txt" ]] || {
+    printf 'BASARISIZ: Arsiv geri yukleme hedefinin disina dosya yazdi.\n' >&2
+    exit 1
+}
+if find "$saldiri_hedef" -mindepth 1 -maxdepth 1 -name '.pbm-restore.*' -print -quit | grep -q .; then
+    printf 'BASARISIZ: Basarisiz geri yukleme gecici dosya birakti.\n' >&2
+    exit 1
+fi
+printf 'GECTI: Guvenli olmayan sembolik baglanti arsivi reddedildi ve gecici dosyalar temizlendi.\n'
+
+printf 'BASARILI: Yedekleme, listeleme, geri yukleme, rapor, temizleme, ayar, log dizini ve CLI girdi kontrolleri gecti.\n'
