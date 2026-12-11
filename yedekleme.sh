@@ -167,7 +167,7 @@ arsiv_dogrula() {
 yedek_al() {
     local kaynak_girdi="${1:-}"
     local kaynak_dizin kaynak_adi kaynak_ust_dizin zaman_damgasi arsiv_dosyasi
-    local yedek_gercek_yol
+    local yedek_gercek_yol temizlik_ciktisi
 
     if [[ -z "$kaynak_girdi" ]]; then
         hata_yaz 'Yedeklenecek dizin belirtilmedi. Ornek: --yedek-al "$HOME/Belgeler"'
@@ -216,6 +216,15 @@ yedek_al() {
         fi
         bilgi_yaz "Yedek basariyla olusturuldu: ${arsiv_dosyasi}"
         log_yaz "YEDEKLEME_TAMAMLANDI arsiv=${arsiv_dosyasi}"
+
+        # Her basarili yedekten sonra ayarlanan saklama suresini asan arsivleri temizle.
+        if temizlik_ciktisi="$(eski_yedekleri_temizle "$SAKLAMA_GUNU" evet 2>&1)"; then
+            if [[ -n "$temizlik_ciktisi" ]]; then
+                bilgi_yaz "Otomatik eski yedek temizligi: ${temizlik_ciktisi}"
+            fi
+        else
+            hata_yaz "Yedek olusturuldu ancak eski yedeklerin otomatik temizligi tamamlanamadi: ${temizlik_ciktisi}"
+        fi
     else
         rm -f -- "$arsiv_dosyasi"
         hata_yaz 'Yedekleme sirasinda tar komutu basarisiz oldu.'
@@ -365,9 +374,13 @@ eski_yedekleri_temizle() {
     fi
 
     for arsiv in "${eski_arsivler[@]}"; do
-        rm -f -- "$arsiv" "${arsiv}.sha256"
-        bilgi_yaz "Silindi: $(basename -- "$arsiv")"
-        log_yaz "ESKI_YEDEK_SILINDI arsiv=${arsiv}"
+        if rm -f -- "$arsiv" "${arsiv}.sha256"; then
+            bilgi_yaz "Silindi: $(basename -- "$arsiv")"
+            log_yaz "ESKI_YEDEK_SILINDI arsiv=${arsiv}"
+        else
+            hata_yaz "Eski yedek silinemedi: ${arsiv}"
+            return 1
+        fi
     done
 }
 
