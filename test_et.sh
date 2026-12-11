@@ -14,6 +14,7 @@ YEDEK_DIZINI="${PBM_TEST_DIZINI}/yedekler"
 RAPOR_DIZINI="${YEDEK_DIZINI}/raporlar"
 LOG_DOSYASI="${YEDEK_DIZINI}/test.log"
 SAKLAMA_GUNU=30
+AZAMI_YEDEK_SAYISI=2
 CRON_TAKVIMI="0 9 * * *"
 AYAR
 
@@ -73,22 +74,27 @@ fi
 "$UYGULAMA" --temizle 30 --force >/dev/null
 [[ ! -e "$eski_arsiv" && ! -e "${eski_arsiv}.sha256" ]] || { printf 'BASARISIZ: Eski yedek silinmedi.\n' >&2; exit 1; }
 
-# Yeni bir yedek alindiginda saklama suresini asan arsiv otomatik temizlenmeli.
-otomatik_eski_arsiv="${TEST_DIZINI}/yedekler/otomatik_temizleme_test_20200101_000000.tar.gz"
-cp -- "$arsiv" "$otomatik_eski_arsiv"
-cp -- "${arsiv}.sha256" "${otomatik_eski_arsiv}.sha256"
-touch -d '40 days ago' "$otomatik_eski_arsiv" "${otomatik_eski_arsiv}.sha256"
+# Yedek sayisi siniri, yas sinirina ulasmamis eski arsivleri de temizlemeli.
+otomatik_eski_arsiv_1="${TEST_DIZINI}/yedekler/otomatik_temizleme_eski_1.tar.gz"
+otomatik_eski_arsiv_2="${TEST_DIZINI}/yedekler/otomatik_temizleme_eski_2.tar.gz"
+for otomatik_eski_arsiv in "$otomatik_eski_arsiv_1" "$otomatik_eski_arsiv_2"; do
+    cp -- "$arsiv" "$otomatik_eski_arsiv"
+    cp -- "${arsiv}.sha256" "${otomatik_eski_arsiv}.sha256"
+done
+touch -d '20 days ago' "$otomatik_eski_arsiv_1" "${otomatik_eski_arsiv_1}.sha256" \
+    "$otomatik_eski_arsiv_2" "${otomatik_eski_arsiv_2}.sha256"
 "$UYGULAMA" --yedek-al "$kaynak" >/dev/null
-[[ ! -e "$otomatik_eski_arsiv" && ! -e "${otomatik_eski_arsiv}.sha256" ]] || {
-    printf 'BASARISIZ: Yeni yedek sonrasi eski arsiv otomatik temizlenmedi.\n' >&2
+[[ ! -e "$otomatik_eski_arsiv_1" && ! -e "${otomatik_eski_arsiv_1}.sha256" \
+    && ! -e "$otomatik_eski_arsiv_2" && ! -e "${otomatik_eski_arsiv_2}.sha256" ]] || {
+    printf 'BASARISIZ: Azami yedek sayisi asildiginda en eski arsivler otomatik silinmedi.\n' >&2
     exit 1
 }
 arsivler=("${TEST_DIZINI}/yedekler"/*.tar.gz)
 (( ${#arsivler[@]} == 2 )) || {
-    printf 'BASARISIZ: Otomatik temizlik guncel yedekleri korumadi.\n' >&2
+    printf 'BASARISIZ: Otomatik temizlik en yeni iki yedegi korumadi.\n' >&2
     exit 1
 }
-printf 'GECTI: Yeni yedek sonrasi suresi dolan arsiv ve SHA-256 dosyasi otomatik silindi; guncel yedekler korundu.\n'
+printf 'GECTI: Azami yedek sayisi asildiginda yas sinirina ulasmamis en eski arsivler ve SHA-256 dosyalari silindi.\n'
 
 # Hatalı uygulama ayarları başlamadan önce reddedilmelidir.
 hatali_ayar="${TEST_DIZINI}/hatali_ayar.conf"
