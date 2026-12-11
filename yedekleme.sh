@@ -20,6 +20,7 @@ YEDEK_DIZINI="${YEDEK_DIZINI:-${HOME}/PardusYedekleri}"
 RAPOR_DIZINI="${RAPOR_DIZINI:-${YEDEK_DIZINI}/raporlar}"
 LOG_DOSYASI="${LOG_DOSYASI:-${YEDEK_DIZINI}/uygulama.log}"
 SAKLAMA_GUNU="${SAKLAMA_GUNU:-30}"
+AZAMI_YEDEK_SAYISI="${AZAMI_YEDEK_SAYISI:-10}"
 CRON_TAKVIMI="${CRON_TAKVIMI:-0 9 * * *}"
 
 log_yaz() {
@@ -88,6 +89,11 @@ ayar_kontrol() {
     saklama_sayisi=$((10#$SAKLAMA_GUNU))
     if (( saklama_sayisi < 1 || saklama_sayisi > 36500 )); then
         hata_yaz 'SAKLAMA_GUNU 1 ile 36500 arasinda olmalidir.'
+        return 2
+    fi
+
+    if [[ ! "$AZAMI_YEDEK_SAYISI" =~ ^[0-9]{1,5}$ ]]         || (( 10#$AZAMI_YEDEK_SAYISI < 1 || 10#$AZAMI_YEDEK_SAYISI > 10000 )); then
+        hata_yaz 'AZAMI_YEDEK_SAYISI 1 ile 10000 arasinda bir tam sayi olmalidir.'
         return 2
     fi
 
@@ -217,7 +223,15 @@ yedek_al() {
         bilgi_yaz "Yedek basariyla olusturuldu: ${arsiv_dosyasi}"
         log_yaz "YEDEKLEME_TAMAMLANDI arsiv=${arsiv_dosyasi}"
 
-        # Her basarili yedekten sonra ayarlanan saklama suresini asan arsivleri temizle.
+        # Her basarili yedekten sonra once azami yedek sayisini, sonra yas sinirini uygula.
+        if temizlik_ciktisi="$(yedek_sayisini_sinirla "$AZAMI_YEDEK_SAYISI" 2>&1)"; then
+            if [[ -n "$temizlik_ciktisi" ]]; then
+                bilgi_yaz "Otomatik yedek sayisi siniri: ${temizlik_ciktisi}"
+            fi
+        else
+            hata_yaz "Yedek olusturuldu ancak azami yedek sayisi siniri uygulanamadi: ${temizlik_ciktisi}"
+        fi
+
         if temizlik_ciktisi="$(eski_yedekleri_temizle "$SAKLAMA_GUNU" evet 2>&1)"; then
             if [[ -n "$temizlik_ciktisi" ]]; then
                 bilgi_yaz "Otomatik eski yedek temizligi: ${temizlik_ciktisi}"
@@ -347,6 +361,36 @@ geri_yukle() {
     rm -rf -- "$gecici_dizin"
     bilgi_yaz "Geri yukleme tamamlandi: ${hedef_icerik}"
     log_yaz "GERI_YUKLEME_TAMAMLANDI arsiv=${arsiv} hedef=${hedef_dizin}"
+}
+
+yedek_sayisini_sinirla() {
+    local sinir="${1:-$AZAMI_YEDEK_SAYISI}"
+    local kayit arsiv
+    local -a arsiv_kayitlari=()
+
+    if [[ ! "$sinir" =~ ^[0-9]{1,5}$ ]] || (( 10#$sinir < 1 || 10#$sinir > 10000 )); then
+        hata_yaz 'AZAMI_YEDEK_SAYISI 1 ile 10000 arasinda olmalidir.'
+        return 2
+    fi
+    sinir=$((10#$sinir))
+    dizinleri_hazirla || return 1
+
+    # En yeni arsivler once gelir; siniri asan en eski arsivler kaldirilir.
+    mapfile -t arsiv_kayitlari < <(
+        find "$YEDEK_DIZINI" -maxdepth 1 -type f -name '*.tar.gz' -printf '%T@ %p\\n' | sort -nr
+    )
+
+    for ((i = sinir; i < ${#arsiv_kayitlari[@]}; i++)); do
+        kayit="${arsiv_kayitlari[i]}"
+        arsiv="${kayit#* }"
+        if rm -f -- "$arsiv" "${arsiv}.sha256"; then
+            bilgi_yaz "Yedek sayisi siniri nedeniyle silindi: $(basename -- "$arsiv")"
+            log_yaz "YEDEK_SAYISI_NEDENIYLE_SILINDI arsiv=${arsiv}"
+        else
+            hata_yaz "Yedek sayisi siniri nedeniyle arsiv silinemedi: ${arsiv}"
+            return 1
+        fi
+    done
 }
 
 eski_yedekleri_temizle() {
