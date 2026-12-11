@@ -365,7 +365,7 @@ geri_yukle() {
 
 yedek_sayisini_sinirla() {
     local sinir="${1:-$AZAMI_YEDEK_SAYISI}"
-    local kayit arsiv
+    local kayit arsiv i
     local -a arsiv_kayitlari=()
 
     if [[ ! "$sinir" =~ ^[0-9]{1,5}$ ]] || (( 10#$sinir < 1 || 10#$sinir > 10000 )); then
@@ -376,8 +376,8 @@ yedek_sayisini_sinirla() {
     dizinleri_hazirla || return 1
 
     # En yeni arsivler once gelir; siniri asan en eski arsivler kaldirilir.
-    mapfile -t arsiv_kayitlari < <(
-        find "$YEDEK_DIZINI" -maxdepth 1 -type f -name '*.tar.gz' -printf '%T@ %p\\n' | sort -nr
+    mapfile -d '' -t arsiv_kayitlari < <(
+        find "$YEDEK_DIZINI" -maxdepth 1 -type f -name '*.tar.gz' -printf '%T@ %p\\0' | sort -z -nr
     )
 
     for ((i = sinir; i < ${#arsiv_kayitlari[@]}; i++)); do
