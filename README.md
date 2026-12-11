@@ -14,7 +14,7 @@ Bu proje, Linux Araçları ve Kabuk Programlama dersi için hazırladığım dö
 
 Amacım, seçtiğim klasörlerin yedeğini kolayca alabilmek ve ihtiyaç duyduğumda bu yedekleri tekrar kullanabilmek. Programı yalnızca terminalden değil, grafik arayüz ve terminal menüsü üzerinden de kullanılabilecek şekilde hazırladım.
 
-Proje geliştirme aşamasında. PARDUS üzerindeki son kontrolleri yaptıkça ve kendi ekran görüntülerimi aldıkça bu sayfayı güncelleyeceğim. 🌱
+Uygulamayı Pardus GNU/Linux 25.2 (Yirmibeş) canlı oturumunda, VirtualBox üzerinde denedim. Yedek oluşturma, listeleme, geri yükleme, GUI, TUI, raporlama, log ve cron işlemlerini gerçek sistem üzerinde kontrol ettim. Denemeler sırasında aldığım ekran görüntülerini aşağıda paylaştım. 🌱
 
 ## 🧺 Program neler yapıyor?
 
@@ -65,7 +65,7 @@ sudo apt install -y bash tar coreutils findutils grep gawk sed zenity whiptail c
 3. Betiklere çalıştırma izni ver:
 
    ```bash
-   chmod +x yedekleme.sh test_et.sh
+   chmod +x yedekleme.sh test_et.sh test_cron.sh test_arayuz.sh test_tum.sh
    ```
 
 4. İstersen `ayarlar.conf` dosyasındaki yedek konumunu, saklama süresini ve cron saatini düzenle.
@@ -75,7 +75,7 @@ sudo apt install -y bash tar coreutils findutils grep gawk sed zenity whiptail c
    ./test_et.sh
    ```
 
-Test betiği denemeler için geçici bir klasör kullanır. Kendi belgelerinin üzerinde işlem yapmaz.
+Tüm otomatik testleri birlikte çalıştırmak için `./test_tum.sh` komutunu kullanabilirsin. Test betikleri denemeler için geçici klasörler oluşturur; kişisel belgelerin üzerinde işlem yapmaz.
 
 ## 💻 Kullanım örnekleri
 
@@ -156,11 +156,15 @@ Farklı bir ayar dosyası kullanmak gerekirse `PBM_CONFIG` ortam değişkeni kul
 
 ```text
 pardus-backup-manager/
-├── yedekleme.sh       # Ana Bash betiği (GUI, TUI ve CLI)
-├── ayarlar.conf       # Program ayarları
-├── test_et.sh         # Otomatik test betiği
-├── README.md          # Proje ve kullanım bilgileri
-└── .gitignore         # Git tarafından yok sayılacak dosyalar
+├── yedekleme.sh          # Ana Bash betiği (GUI, TUI ve CLI)
+├── ayarlar.conf          # Program ayarları
+├── test_et.sh            # Temel işlev testleri
+├── test_cron.sh          # Cron testleri
+├── test_arayuz.sh        # GUI ve TUI akış testleri
+├── test_tum.sh           # Tüm testleri sırayla çalıştırır
+├── ekran_goruntuleri/    # Pardus 25.2 testlerinden gerçek görüntüler
+├── README.md             # Proje ve kullanım bilgileri
+└── .gitignore            # Git tarafından yok sayılacak dosyalar
 ```
 
 ## ✅ Ödevde istenen özellikler
@@ -182,12 +186,59 @@ Aşağıdaki tabloyu hocamızın proje yönergesindeki zorunlu maddeleri takip e
 
 ## 🌼 Ekran görüntüleri
 
-PARDUS üzerindeki kontroller tamamlandıkça kendi ekran görüntülerimi bu bölüme ekleyeceğim:
+Aşağıdaki görüntüleri Pardus GNU/Linux 25.2 (Yirmibeş) canlı oturumunda, VirtualBox üzerinde yaptığım denemeler sırasında aldım. Görüntülerde hem komut satırı çıktıları hem de Zenity ve whiptail arayüzleri yer alıyor.
 
-- `ekran_goruntuleri/gui.png` – Zenity ana menüsü ve örnek işlem
-- `ekran_goruntuleri/tui.png` – whiptail ana menüsü
-- `ekran_goruntuleri/cli.png` – CLI yedekleme veya listeleme çıktısı
-- `ekran_goruntuleri/rapor.png` – Oluşturulan sistem raporu
+### Yedek oluşturma ve listeleme
+
+![Pardus üzerinde yedek oluşturma ve listeleme](ekran_goruntuleri/01-yedekolusturma-ve-listeleme.png)
+
+### Yedek arşivinin içeriğini görüntüleme
+
+![Yedek arşivinin içeriği](ekran_goruntuleri/02-yedekiceriginigörüntüleme.png)
+
+### Yedeği geri yükleme ve dosyayı doğrulama
+
+![Geri yüklenen dosyanın içeriği](ekran_goruntuleri/03-geri-yükleme-dogrulama.png)
+
+### Grafik arayüz (Zenity)
+
+![Zenity ana menüsü](ekran_goruntuleri/04-grafik-arayuz-zenity.png)
+
+### Grafik arayüzde yedekleri listeleme
+
+![Zenity yedek listesi](ekran_goruntuleri/05-gui-yedek-listesi.png)
+
+### Terminal arayüzü (whiptail)
+
+![Whiptail ana menüsü](ekran_goruntuleri/06-tui-terminal-arayuzu.png)
+
+### Terminal arayüzünde yedekleri listeleme
+
+![Whiptail yedek listesi](ekran_goruntuleri/07-tui-yedek-listesi.png)
+
+### Sistem raporu oluşturma
+
+![Sistem raporunun oluşturulması](ekran_goruntuleri/08-sistem-raporu-olusturma.png)
+
+### Sistem raporunun içeriği
+
+![Sistem raporunun içeriği](ekran_goruntuleri/08-sistem-raporu-icerigi.png)
+
+### İşlem ve hata kayıtları
+
+![Uygulama log kayıtları](ekran_goruntuleri/09-log-kayitlari.png)
+
+### Cron görevini ekleme
+
+![Cron görevini ekleme](ekran_goruntuleri/10-cron-gorevı-ekleme.png)
+
+### Cron görevini kaldırma
+
+![Cron görevini kaldırma](ekran_goruntuleri/11-cron-gorevı-kaldırma.png)
+
+### Otomatik testlerin sonucu
+
+![Otomatik test sonuçları](ekran_goruntuleri/12-tüm-otomatik-testler.png)
 
 ## 🎬 Tanıtım videosu
 
