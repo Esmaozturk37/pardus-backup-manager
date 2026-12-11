@@ -72,6 +72,23 @@ fi
 "$UYGULAMA" --temizle 30 --force >/dev/null
 [[ ! -e "$eski_arsiv" && ! -e "${eski_arsiv}.sha256" ]] || { printf 'BASARISIZ: Eski yedek silinmedi.\n' >&2; exit 1; }
 
+# Yeni bir yedek alindiginda saklama suresini asan arsiv otomatik temizlenmeli.
+otomatik_eski_arsiv="${TEST_DIZINI}/yedekler/otomatik_temizleme_test_20200101_000000.tar.gz"
+cp -- "$arsiv" "$otomatik_eski_arsiv"
+cp -- "${arsiv}.sha256" "${otomatik_eski_arsiv}.sha256"
+touch -d '40 days ago' "$otomatik_eski_arsiv" "${otomatik_eski_arsiv}.sha256"
+"$UYGULAMA" --yedek-al "$kaynak" >/dev/null
+[[ ! -e "$otomatik_eski_arsiv" && ! -e "${otomatik_eski_arsiv}.sha256" ]] || {
+    printf 'BASARISIZ: Yeni yedek sonrasi eski arsiv otomatik temizlenmedi.\n' >&2
+    exit 1
+}
+arsivler=("${TEST_DIZINI}/yedekler"/*.tar.gz)
+(( ${#arsivler[@]} == 2 )) || {
+    printf 'BASARISIZ: Otomatik temizlik guncel yedekleri korumadi.\n' >&2
+    exit 1
+}
+printf 'GECTI: Yeni yedek sonrasi suresi dolan arsiv ve SHA-256 dosyasi otomatik silindi; guncel yedekler korundu.\n'
+
 # Hatalı uygulama ayarları başlamadan önce reddedilmelidir.
 hatali_ayar="${TEST_DIZINI}/hatali_ayar.conf"
 cat > "$hatali_ayar" <<'AYAR'
