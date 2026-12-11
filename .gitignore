@@ -1,0 +1,11 @@
+# Programin olusturdugu yedek arsivleri ve SHA-256 dosyalari
+*.tar.gz
+*.tar.gz.sha256
+
+# Yerel log ve rapor ciktilari
+*.log
+rapor_*.txt
+
+# Gecici/editor ve isletim sistemi dosyalari
+*~
+.DS_Store
