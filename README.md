@@ -23,7 +23,7 @@ Uygulamayı Pardus GNU/Linux 25.2 (Yirmibeş) canlı oturumunda, VirtualBox üze
 - 📂 Alınan yedekleri listeliyor; dosya adlarını ve boyutlarını gösteriyor.
 - 👀 Yedek dosyasının içeriğini görüntülüyor.
 - ♻️ Seçilen yedeği istenen klasöre geri yüklüyor. Hedefte aynı isimli klasör varsa mevcut dosyaların üzerine yazmamak için işlemi durduruyor.
-- 🧹 Belirlenen günden eski yedekleri onay alındıktan sonra temizliyor.
+- 🧹 Yeni yedek alındığında azami yedek sayısını aşıyorsa en eski arşivleri ve SHA-256 dosyalarını otomatik kaldırıyor. Ayrıca belirlenen günden eski yedekler ayrı bir temizlik işlemiyle silinebiliyor.
 - 📊 Disk ve inode kullanım bilgilerini içeren rapor oluşturuyor.
 - ⏰ Rapor oluşturma görevini cron'a ekleyebiliyor veya kaldırabiliyor.
 - 📝 Yapılan işlemleri ve hataları tarih-saat bilgisiyle log dosyasına yazıyor.
@@ -75,7 +75,7 @@ sudo apt install -y bash tar coreutils findutils grep gawk sed zenity whiptail c
    ./test_et.sh
    ```
 
-Tüm otomatik testleri birlikte çalıştırmak için `./test_tum.sh` komutunu kullanabilirsin. Test betikleri denemeler için geçici klasörler oluşturur; kişisel belgelerin üzerinde işlem yapmaz.
+Tüm otomatik testleri birlikte çalıştırmak için `./test_tum.sh` komutunu kullanabilirsin. Temel test, azami yedek sayısı aşıldığında en eski arşivlerin ve SHA-256 dosyalarının otomatik kaldırıldığını, en yeni yedeklerin korunduğunu da kontrol eder. Test betikleri denemeler için geçici klasörler oluşturur; kişisel belgelerin üzerinde işlem yapmaz.
 
 ## 💻 Kullanım örnekleri
 
@@ -147,7 +147,8 @@ Programın temel ayarları `ayarlar.conf` dosyasında bulunuyor:
 | `YEDEK_DIZINI` | `~/PardusYedekleri` | Yedek arşivlerinin tutulduğu klasör |
 | `RAPOR_DIZINI` | `~/PardusYedekleri/raporlar` | Sistem raporlarının kaydedildiği klasör |
 | `LOG_DOSYASI` | `~/PardusYedekleri/uygulama.log` | İşlem ve hata kayıtlarının tutulduğu dosya |
-| `SAKLAMA_GUNU` | `30` | Varsayılan eski yedek saklama süresi |
+| `SAKLAMA_GUNU` | `30` | Belirtilen günden eski yedeklerin otomatik temizlikte kullanılacak yaşı |
+| `AZAMI_YEDEK_SAYISI` | `10` | Yeni yedek alındığında tutulacak en fazla arşiv sayısı; sınır aşılırsa en eski arşivler kaldırılır |
 | `CRON_TAKVIMI` | `0 9 * * *` | Otomatik raporun çalışma zamanı |
 
 Farklı bir ayar dosyası kullanmak gerekirse `PBM_CONFIG` ortam değişkeni kullanılabilir.
@@ -157,14 +158,14 @@ Farklı bir ayar dosyası kullanmak gerekirse `PBM_CONFIG` ortam değişkeni kul
 ```text
 pardus-backup-manager/
 ├── yedekleme.sh          # Ana Bash betiği (GUI, TUI ve CLI)
-├── ayarlar.conf          # Program ayarları
-├── test_et.sh            # Temel işlev testleri
+├── ayarlar.conf          # Yedekleme ve saklama ayarları
+├── test_et.sh            # Temel işlev ve otomatik saklama testleri
 ├── test_cron.sh          # Cron testleri
 ├── test_arayuz.sh        # GUI ve TUI akış testleri
 ├── test_tum.sh           # Tüm testleri sırayla çalıştırır
 ├── ekran_goruntuleri/    # Pardus 25.2 testlerinden gerçek görüntüler
 ├── README.md             # Proje ve kullanım bilgileri
-└── .gitignore            # Git tarafından yok sayılacak dosyalar
+└── .gitignore            # Yedek, log ve geçici dosyaları Git dışında tutar
 ```
 
 ## ✅ Ödevde istenen özellikler
@@ -173,16 +174,16 @@ Aşağıdaki tabloyu hocamızın proje yönergesindeki zorunlu maddeleri takip e
 
 | No | İstenen özellik | Projedeki karşılığı |
 |---:|---|---|
-| 1 | GUI, TUI ve CLI | GUI: `yedekleme.sh` 436–502; TUI: 504–564; CLI: 566–664 |
-| 2 | Cron ile zamanlama | `yedekleme.sh` 350–402 |
-| 3 | Günlük (log) tutma | `yedekleme.sh` 25–47 ve işlem fonksiyonlarındaki log çağrıları |
-| 4 | Fonksiyon kullanımı | `yedekleme.sh` içinde birden fazla fonksiyon bulunuyor |
-| 5 | Koşul ve döngüler | `if`, `case`, `for` ve `while` kullanımları: 49–107, 154–210, 460–564 ve 584–661 |
-| 6 | Bash dizisi | `yedekleme.sh` 50–57, 117–123 ve 213–224 |
-| 7 | En az üç komutlu pipe zinciri | `yedekleme.sh` 122: `find | grep | sort`; 322: `find | wc | awk` |
-| 8 | Düzenli ifade | `yedekleme.sh` 75–76 ve 122. satırlarda `grep` / Bash regex kullanımı |
-| 9 | Ayar dosyası veya ortam değişkeni | `yedekleme.sh` 8–23; ayarlar `ayarlar.conf` dosyasından okunuyor |
-| 10 | Hata kontrolü | `yedekleme.sh` 12–15, 41–47, 49–107 ve 566–579 |
+| 1 | GUI, TUI ve CLI | GUI: `yedekleme.sh` 662–704; TUI: 725–766; CLI: 786–864 |
+| 2 | Cron ile zamanlama | `yedekleme.sh` 499–605; ekleme: 548–578, kaldırma: 580–605 |
+| 3 | Günlük (log) tutma | `yedekleme.sh` 26–35; işlem kayıtları ve hata çıktıları 212, 218, 309, 459 ve ilgili işlem fonksiyonlarında |
+| 4 | Fonksiyon kullanımı | Örnek fonksiyonlar: `yedekleme.sh` 26, 59, 76, 173, 290, 366, 396, 431, 548, 580, 662, 725 ve 786 |
+| 5 | Koşul ve döngüler | `if`: 64–74; `case`: 197–202 ve 670–704; `for`: 64–68, 383–393; `while`: 664 ve 727 |
+| 6 | Bash dizisi | `yedekleme.sh` 60–61, 137–138, 369–370, 466 ve 500 |
+| 7 | En az üç komutlu pipe zinciri | `yedekleme.sh` 141: `find | grep | sort`; 435: `find | wc | awk` |
+| 8 | Düzenli ifade | `yedekleme.sh` 85, 141, 371 ve 489. satırlarda Bash regex / `grep -E` kullanımı |
+| 9 | Ayar dosyası veya ortam değişkeni | `yedekleme.sh` 10–24; değerler `ayarlar.conf` dosyasından okunuyor |
+| 10 | Hata kontrolü | `yedekleme.sh` 42–57 hata yakalama; 59–74 bağımlılık; 76–120 ayar; 768–784 parametre kontrolleri |
 
 ## 🌼 Ekran görüntüleri
 
