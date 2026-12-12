@@ -73,8 +73,8 @@ sudo apt install -y bash tar gzip coreutils findutils grep gawk sed zenity whipt
    chmod +x yedekleme.sh test_et.sh test_cron.sh test_arayuz.sh test_tum.sh
    ```
 
-4. İstersen `ayarlar.conf` dosyasındaki yedek konumunu, saklama süresini ve cron saatini düzenle.
-5. Temel işlevleri kontrol etmek için test dosyasını çalıştır:
+3. İstersen `ayarlar.conf` dosyasındaki yedek konumunu, saklama süresini ve cron saatini düzenle.
+4. Temel işlevleri kontrol etmek için test dosyasını çalıştır:
 
    ```bash
    ./test_et.sh
