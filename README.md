@@ -267,5 +267,4 @@ Projeyi adım adım geliştiriyorum. Yeni bir özellik eklediğimde veya bir hat
 
 ---
 
-🌷 **Pardus Backup Manager**  
-*Daha düzenli yedekler, biraz daha iç rahatlığı.* 🦋
+
