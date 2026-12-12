@@ -253,9 +253,9 @@ Yeni yedek alındığında belirlenen arşiv sayısı aşıldığında en eski y
 
 ## 🎬 Tanıtım videosu
 
-Ders yönergesine uygun olarak en az 3 dakika uzunluğunda, sesli anlatımlı bir video hazırlayacağım. Videoda kurulum adımlarını ve GUI, TUI, CLI kullanımlarını göstereceğim.
+Ders yönergesine uygun olarak 17 dakika uzunluğunda, sesli anlatımlı proje tanıtım videosu hazırladım. Videoda programın kurulumu, temel yedekleme ve geri yükleme işlemleri, raporlama, otomatik görev yönetimi ve üç kullanım arayüzü tanıtılmaktadır.
 
-**YouTube bağlantısı:** Video hazır olduğunda buraya eklenecek. 🌷
+**YouTube bağlantısı:** https://youtu.be/zHfjWiPS8lI
 
 ## 🛡️ Dikkat ettiğim güvenlik noktaları
 
