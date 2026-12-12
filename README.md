@@ -253,7 +253,6 @@ Yeni yedek alındığında belirlenen arşiv sayısı aşıldığında en eski y
 
 ## 🎬 Tanıtım videosu
 
-Ders yönergesine uygun olarak 17 dakika uzunluğunda, sesli anlatımlı proje tanıtım videosu hazırladım. Videoda programın kurulumu, temel yedekleme ve geri yükleme işlemleri, raporlama, otomatik görev yönetimi ve üç kullanım arayüzü tanıtılmaktadır.
 
 **YouTube bağlantısı:** https://youtu.be/0Y0lB1ZXfVE
 
