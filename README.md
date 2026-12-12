@@ -55,14 +55,19 @@ PARDUS terminalinde aşağıdaki komut kullanılabilir:
 
 ```bash
 sudo apt update
-sudo apt install -y bash tar coreutils findutils grep gawk sed zenity whiptail cron git
+sudo apt install -y bash tar gzip coreutils findutils grep gawk sed zenity whiptail cron git
 ```
 
 ## 🐣 Kurulum
 
-1. Bu depoyu bilgisayarına indir veya klonla.
-2. Terminali proje klasöründe aç.
-3. Betiklere çalıştırma izni ver:
+1. Depoyu klonla:
+
+   ```bash
+   git clone https://github.com/Esmaozturk37/pardus-backup-manager.git
+   cd pardus-backup-manager
+   ```
+
+2. Betiklere çalıştırma izni ver:
 
    ```bash
    chmod +x yedekleme.sh test_et.sh test_cron.sh test_arayuz.sh test_tum.sh
@@ -176,7 +181,7 @@ Aşağıdaki tabloyu hocamızın proje yönergesindeki zorunlu maddeleri takip e
 |---:|---|---|
 | 1 | GUI, TUI ve CLI | GUI: `yedekleme.sh` 662–704; TUI: 725–766; CLI: 786–864 |
 | 2 | Cron ile zamanlama | `yedekleme.sh` 499–605; ekleme: 548–578, kaldırma: 580–605 |
-| 3 | Günlük (log) tutma | `yedekleme.sh` 26–35; işlem kayıtları ve hata çıktıları 212, 218, 309, 459 ve ilgili işlem fonksiyonlarında |
+| 3 | Günlük (log) tutma | `yedekleme.sh` 26–35 (`log_yaz`, `hata_yaz`); işlem kayıtları 210–224, 363, 459, 572 ve 598 |
 | 4 | Fonksiyon kullanımı | Örnek fonksiyonlar: `yedekleme.sh` 26, 59, 76, 173, 290, 366, 396, 431, 548, 580, 662, 725 ve 786 |
 | 5 | Koşul ve döngüler | `if`: 64–74; `case`: 197–202 ve 670–704; `for`: 64–68, 383–393; `while`: 664 ve 727 |
 | 6 | Bash dizisi | `yedekleme.sh` 60–61, 137–138, 369–370, 466 ve 500 |
